@@ -1,0 +1,220 @@
+{
+  "name": "Bonus_UptimeMonitor_MURARI",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      },
+      "id": "cf1d36ea-5a71-4be9-ae1c-f7ddbbde59a1",
+      "name": "Every 5 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -880,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://angular.realworld.io",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "75fd17e3-9b15-4d56-844f-0c983c4e5766",
+      "name": "Ping demo.realworld.io",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -656,
+        128
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst statusCode = item.statusCode || item.$response?.statusCode || 0;\nconst responseTime = item.$response?.headers?.['x-response-time'] || 'N/A';\nconst ok = statusCode === 200;\nreturn [{ json: { statusCode, responseTime, ok, url: 'https://demo.realworld.io', checkedAt: new Date().toISOString() } }];"
+      },
+      "id": "92fd06e7-4c86-45f9-b15f-6eeb17939947",
+      "name": "Check Status Code",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "id": "cond_ok",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equal"
+              }
+            }
+          ],
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          }
+        },
+        "options": {}
+      },
+      "id": "fbb279b5-599a-4ea8-8a33-874822b3c21f",
+      "name": "Status is 200?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        -224,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Retry up to 2 more times before alerting\n// (In real n8n use the built-in Retry on Fail option on the HTTP node)\n// Here we log the pass for daily summary tracking\nconst s = $input.first().json;\nconsole.log(`[Uptime] OK — ${s.url} returned ${s.statusCode} at ${s.checkedAt}`);\nreturn [{ json: { status: 'UP', ...s } }];"
+      },
+      "id": "f247f5f8-8a81-4f26-a445-db2fd35a0e42",
+      "name": "Log — Site UP",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $input.first().json;\nconst msg = `🚨 *DOWNTIME ALERT*\\n\\nURL: ${s.url}\\nStatus: ${s.statusCode || 'NO RESPONSE'}\\nTime: ${s.checkedAt}\\n\\nImmediate investigation required.`;\nconsole.error('[Uptime] ALERT:', msg);\nreturn [{ json: { alertMessage: msg, ...s } }];"
+      },
+      "id": "e80c352c-faf1-493b-bfa4-f802026893ea",
+      "name": "Format Alert Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "=1589874606",
+        "text": "={{ $json.alertMessage }}",
+        "additionalFields": {
+          "parse_mode": "Markdown"
+        }
+      },
+      "id": "c1e82692-9885-4b54-8370-76cdb7040606",
+      "name": "Telegram — Send Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        224,
+        240
+      ],
+      "webhookId": "cfc949c4-24c7-4914-9761-a575676ca4c0",
+      "credentials": {
+        "telegramApi": {
+          "id": "ucjUhPAAuxWrviwu",
+          "name": "Telegram account"
+        }
+      },
+      "continueOnFail": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Every 5 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Ping demo.realworld.io",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ping demo.realworld.io": {
+      "main": [
+        [
+          {
+            "node": "Check Status Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Status Code": {
+      "main": [
+        [
+          {
+            "node": "Status is 200?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status is 200?": {
+      "main": [
+        [
+          {
+            "node": "Log — Site UP",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Alert Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Alert Message": {
+      "main": [
+        [
+          {
+            "node": "Telegram — Send Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "00f6aaab-ef15-4d97-acab-cb2fecb8191e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7f0d04eaa173725cdec708c2e419ba3de76cde26cd076f1dd279dfc8831af2f7"
+  },
+  "id": "09sVsEjDEX0Vs70Q",
+  "tags": []
+}
